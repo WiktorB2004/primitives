@@ -1356,6 +1356,53 @@ export const WithScrollArea = () => (
   </div>
 );
 
+export const TranslatedByBrowser = () => {
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+
+  // Imitates Chrome's translation
+  function translateTrigger() {
+    const walker = document.createTreeWalker(triggerRef.current!, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walker.nextNode()) {
+      texts.push(walker.currentNode as Text);
+    }
+    for (const text of texts) {
+      const font = document.createElement('font');
+      font.textContent = `${text.data} (translated)`;
+      text.replaceWith(font);
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', gap: 20, padding: 50 }}>
+      <Label>
+        Choose a fruit:
+        <Select.Root>
+          <Select.Trigger className={styles.trigger} ref={triggerRef}>
+            <Select.Value placeholder="Pick an option" />
+            <Select.Icon />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Content className={styles.content} position="popper" sideOffset={5}>
+              <Select.Viewport className={styles.viewport}>
+                <Select.Item className={styles.item} value="apple">
+                  <Select.ItemText>Green apple</Select.ItemText>
+                </Select.Item>
+                <Select.Item className={styles.item} value="banana">
+                  <Select.ItemText>Yellow banana</Select.ItemText>
+                </Select.Item>
+              </Select.Viewport>
+            </Select.Content>
+          </Select.Portal>
+        </Select.Root>
+      </Label>
+      <button type="button" onClick={translateTrigger}>
+        Translate the trigger
+      </button>
+    </div>
+  );
+};
+
 export const ChromaticShortOptionsPaddedContent = () => (
   <ChromaticStoryShortOptions paddedElement="content" />
 );

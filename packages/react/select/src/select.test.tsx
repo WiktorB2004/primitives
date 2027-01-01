@@ -4490,3 +4490,168 @@ describe('given a closed Select and a key press on its trigger', () => {
     },
   );
 });
+
+describe('given a Select translated by the browser', () => {
+  afterEach(cleanup);
+
+  const replacements: Record<string, (text: Text) => void> = {
+    // Chrome
+    'a font element': (text) => {
+      const font = document.createElement('font');
+      font.textContent = `[${text.data}]`;
+      text.replaceWith(font);
+    },
+    // Safari
+    'a new text node': (text) => {
+      text.replaceWith(document.createTextNode(`[${text.data}]`));
+    },
+    'an element around the text': (text) => {
+      const wrapper = document.createElement('span');
+      text.replaceWith(wrapper);
+      wrapper.append('[', text, ']');
+    },
+  };
+
+  function getTextNodes(element: Element) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walker.nextNode()) {
+      texts.push(walker.currentNode as Text);
+    }
+    return texts;
+  }
+
+  function translateTrigger(replaceText: (text: Text) => void) {
+    const trigger = screen.getByRole('combobox');
+    const texts = getTextNodes(trigger);
+    const translated = texts.map((text) => `[${text.data}]`).join('');
+    texts.forEach(replaceText);
+    expect(trigger.textContent).toBe(translated);
+  }
+
+  describe.each(Object.entries(replacements))('with %s', (_name, replaceText) => {
+    it('shows the value after the placeholder was translated', () => {
+      const { rerender } = render(<SelectTest value="" />);
+      translateTrigger(replaceText);
+      rerender(<SelectTest value="apple" />);
+      expect(screen.getByRole('combobox').textContent).toBe('Apple');
+    });
+
+    it('shows the next value in either item order', () => {
+      const { rerender } = render(<SelectTest value="apple" />);
+      translateTrigger(replaceText);
+      rerender(<SelectTest value="banana" />);
+      expect(screen.getByRole('combobox').textContent).toBe('Banana');
+
+      translateTrigger(replaceText);
+      rerender(<SelectTest value="apple" />);
+      expect(screen.getByRole('combobox').textContent).toBe('Apple');
+    });
+
+    it('shows the placeholder after the value was translated', () => {
+      const { rerender } = render(<SelectTest value="apple" />);
+      translateTrigger(replaceText);
+      rerender(<SelectTest value="" />);
+      expect(screen.getByRole('combobox').textContent).toBe(PLACEHOLDER_TEXT);
+    });
+
+    it.each(['', 'apple'])('opens and selects items when the value was "%s"', (defaultValue) => {
+      render(<SelectTest defaultValue={defaultValue} />);
+      const trigger = screen.getByRole('combobox');
+
+      for (const [index, text] of [
+        [1, 'Banana'],
+        [0, 'Apple'],
+      ] as const) {
+        translateTrigger(replaceText);
+        fireEvent.keyDown(trigger, { key: 'Enter' });
+        fireEvent.keyDown(screen.getAllByRole('option')[index]!, { key: 'Enter' });
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+        expect(trigger.textContent).toBe(text);
+      }
+    });
+
+    it('keeps the translation when the text does not change', () => {
+      const { rerender } = render(<SelectTest value="apple" />);
+      translateTrigger(replaceText);
+      const translatedHTML = screen.getByRole('combobox').innerHTML;
+      rerender(<SelectTest value="apple" name="fruit" />);
+      expect(screen.getByRole('combobox').innerHTML).toBe(translatedHTML);
+    });
+
+    it('shows updated `Select.Value` children', () => {
+      const renderSelect = (children: string) => (
+        <Select.Root value="apple">
+          <Select.Trigger aria-label="Choice">
+            <Select.Value>{children}</Select.Value>
+          </Select.Trigger>
+        </Select.Root>
+      );
+      const { rerender } = render(renderSelect('Pending'));
+      translateTrigger(replaceText);
+      rerender(renderSelect('Paid'));
+      expect(screen.getByRole('combobox').textContent).toBe('Paid');
+    });
+
+    it('unmounts', () => {
+      const { unmount } = render(<SelectTest value="apple" />);
+      translateTrigger(replaceText);
+      expect(() => unmount()).not.toThrow();
+    });
+  });
+
+  it('updates text next to translated text from a nested component', () => {
+    const Prefix = () => 'Status: ';
+    const renderSelect = (status: string) => (
+      <Select.Root value="apple">
+        <Select.Trigger aria-label="Choice">
+          <Select.Value>
+            <Prefix />
+            {status}
+          </Select.Value>
+        </Select.Trigger>
+      </Select.Root>
+    );
+    const { rerender } = render(renderSelect('Pending'));
+    translateTrigger((text) => text.replaceWith(document.createTextNode(`[${text.data}]`)));
+    rerender(renderSelect('Paid'));
+    expect(screen.getByRole('combobox').textContent).toBe('[Status: ]Paid');
+  });
+
+  it('does not add elements around the value or the placeholder', () => {
+    const { rerender } = render(<SelectTest value="" />);
+    const valueNode = screen.getByText(PLACEHOLDER_TEXT);
+    expect(valueNode.innerHTML).toBe(PLACEHOLDER_TEXT);
+    rerender(<SelectTest value="apple" />);
+    expect(valueNode.innerHTML).toBe('Apple');
+  });
+
+  it('leaves item text alone that a nested component replaced itself', () => {
+    let setLoaded: (loaded: boolean) => void = () => {};
+    const Label = () => {
+      const [loaded, setState] = React.useState(false);
+      setLoaded = setState;
+      return loaded ? <b>Apple</b> : 'Loading';
+    };
+    const renderSelect = (value: string) => (
+      <Select.Root value={value}>
+        <Select.Trigger aria-label="Choice">
+          <Select.Value placeholder={PLACEHOLDER_TEXT} />
+        </Select.Trigger>
+        <Select.Content>
+          <Select.Item value="apple">
+            <Select.ItemText>
+              <Label />
+            </Select.ItemText>
+          </Select.Item>
+        </Select.Content>
+      </Select.Root>
+    );
+    const { rerender } = render(renderSelect('apple'));
+    act(() => setLoaded(true));
+    rerender(renderSelect('apple'));
+    expect(screen.getByRole('combobox').textContent).not.toContain('LoadingApple');
+    rerender(renderSelect(''));
+    expect(screen.getByRole('combobox').textContent).toBe(PLACEHOLDER_TEXT);
+  });
+});

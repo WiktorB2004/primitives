@@ -39,6 +39,7 @@
     "build": "radix-build"
   },
   "dependencies": {
+    "@radix-ui/react-compose-refs": "workspace:*",
     "@radix-ui/react-context": "workspace:*",
     "@radix-ui/react-direction": "workspace:*",
     "@radix-ui/react-presence": "workspace:*",

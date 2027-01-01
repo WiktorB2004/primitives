@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { TranslationGuard } from '@radix-ui/utils/react/translation-guard';
+import { useComposedRefs } from '@radix-ui/react-compose-refs';
 import { composeEventHandlers, isNode } from '@radix-ui/utils/dom';
 import { createContextScope } from '@radix-ui/react-context';
 import { createRovingFocusGroupScope } from '@radix-ui/react-roving-focus';
@@ -316,6 +318,19 @@ interface TabsContentProps extends PrimitiveDivProps {
   forceMount?: true | undefined;
 }
 
+// `Presence` needs its child to forward the ref to the element
+const TabsContentImpl = /* @__PURE__ */ React.forwardRef<TabsContentElement, PrimitiveDivProps>(
+  function TabsContentImpl(props, forwardedRef) {
+    const ref = React.useRef<TabsContentElement>(null);
+    const composedRefs = useComposedRefs(forwardedRef, ref);
+    return (
+      <TranslationGuard getContainer={() => ref.current} getText={() => props.children}>
+        <Primitive.div {...props} ref={composedRefs} />
+      </TranslationGuard>
+    );
+  },
+);
+
 const TabsContent = /* @__PURE__ */ React.forwardRef<TabsContentElement, TabsContentProps>(
   function TabsContent(props: ScopedProps<TabsContentProps>, forwardedRef) {
     const { __scopeTabs, value, forceMount, children, ...contentProps } = props;
@@ -337,7 +352,7 @@ const TabsContent = /* @__PURE__ */ React.forwardRef<TabsContentElement, TabsCon
     return (
       <Presence present={forceMount || isSelected}>
         {({ present }) => (
-          <Primitive.div
+          <TabsContentImpl
             data-state={isSelected ? 'active' : 'inactive'}
             data-orientation={context.orientation}
             role="tabpanel"
@@ -353,7 +368,7 @@ const TabsContent = /* @__PURE__ */ React.forwardRef<TabsContentElement, TabsCon
             }}
           >
             {present && children}
-          </Primitive.div>
+          </TabsContentImpl>
         )}
       </Presence>
     );

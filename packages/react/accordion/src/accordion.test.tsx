@@ -1366,3 +1366,51 @@ describe('given an Accordion whose items change', () => {
     expect(screen.getByText('Trigger Inner One')).toHaveFocus();
   });
 });
+
+describe('given translated `Accordion.Content`', () => {
+  afterEach(cleanup);
+
+  const replacements: Record<string, (text: Text) => void> = {
+    Chrome: (text) => {
+      const font = document.createElement('font');
+      font.textContent = `[${text.data}]`;
+      text.replaceWith(font);
+    },
+    Safari: (text) => text.replaceWith(document.createTextNode(`[${text.data}]`)),
+  };
+
+  function translate(element: Element, replaceText: (text: Text) => void) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walker.nextNode()) {
+      texts.push(walker.currentNode as Text);
+    }
+    expect(texts).not.toHaveLength(0);
+    texts.forEach(replaceText);
+  }
+
+  it.each(Object.entries(replacements))('closes and opens again in %s', (_browser, replaceText) => {
+    const renderContent = (open: boolean) => (
+      <Accordion.Root type="single" value={open ? 'one' : ''}>
+        <Accordion.Item value="one">
+          <Accordion.Content data-testid="content">
+            See the <a href="/docs">docs</a>
+          </Accordion.Content>
+        </Accordion.Item>
+      </Accordion.Root>
+    );
+    const { rerender } = render(renderContent(true));
+    const content = screen.getByTestId('content');
+    translate(content, replaceText);
+    expect(content.textContent).toBe('[See the ][docs]');
+
+    rerender(renderContent(true));
+    expect(content.textContent).toBe('[See the ][docs]');
+
+    rerender(renderContent(false));
+    expect(content).toBeEmptyDOMElement();
+
+    rerender(renderContent(true));
+    expect(content.textContent).toBe('See the docs');
+  });
+});

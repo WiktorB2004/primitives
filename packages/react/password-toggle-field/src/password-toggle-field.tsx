@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { useLayoutEffect } from '@radix-ui/utils/react/use-layout-effect';
+import { TranslationGuard } from '@radix-ui/utils/react/translation-guard';
 import { flushSync } from 'react-dom';
 import { IS_DEVELOPMENT } from '@radix-ui/utils/is-development';
 import { warning } from '@radix-ui/utils/warning';
@@ -43,6 +45,7 @@ interface PasswordToggleFieldContextValue {
   setVisible: React.Dispatch<React.SetStateAction<boolean>>;
   syncInputId: (providedId: string | number | undefined) => void;
   focusState: React.RefObject<InternalFocusState>;
+  slotTextRef: React.RefObject<React.ReactNode>;
 }
 
 const [createPasswordToggleFieldContext] = createContextScope(PASSWORD_TOGGLE_FIELD_NAME);
@@ -119,6 +122,7 @@ const PasswordToggleField: React.FC<PasswordToggleFieldProps> = ({
 
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const focusState = React.useRef<InternalFocusState>(createInitialFocusState());
+  const slotTextRef = React.useRef<React.ReactNode>(null);
 
   return (
     <PasswordToggleFieldProvider
@@ -129,6 +133,7 @@ const PasswordToggleField: React.FC<PasswordToggleFieldProps> = ({
       syncInputId={syncInputId}
       visible={visible}
       focusState={focusState}
+      slotTextRef={slotTextRef}
     >
       {children}
     </PasswordToggleFieldProvider>
@@ -256,13 +261,21 @@ const PasswordToggleFieldToggle = /* @__PURE__ */ React.forwardRef<
     }: ScopedProps<PasswordToggleFieldToggleProps>,
     forwardedRef,
   ) {
-    const { setVisible, visible, inputRef, inputId, focusState } = usePasswordToggleFieldContext(
-      PASSWORD_TOGGLE_FIELD_TOGGLE_NAME,
-      __scopePasswordToggleField,
-    );
+    const { setVisible, visible, inputRef, inputId, focusState, slotTextRef } =
+      usePasswordToggleFieldContext(PASSWORD_TOGGLE_FIELD_TOGGLE_NAME, __scopePasswordToggleField);
     const [internalAriaLabel, setInternalAriaLabel] = React.useState<string | undefined>(undefined);
     const elementRef = React.useRef<HTMLButtonElement>(null);
     const ref = useComposedRefs(forwardedRef, elementRef);
+    const getSlotTextParent = () => {
+      const button = elementRef.current;
+      const walker = button?.ownerDocument.createTreeWalker(button, 4);
+      while (walker?.nextNode()) {
+        if ((walker.currentNode as Text).data === String(slotTextRef.current)) {
+          return walker.currentNode.parentNode;
+        }
+      }
+      return button;
+    };
     const isHydrated = useIsHydrated();
 
     React.useEffect(() => {
@@ -325,68 +338,70 @@ const PasswordToggleFieldToggle = /* @__PURE__ */ React.forwardRef<
     }, [focusState]);
 
     return (
-      <Primitive.button
-        aria-controls={ariaControls}
-        aria-hidden={ariaHidden}
-        aria-label={ariaLabel}
-        ref={ref}
-        {...props}
-        onPointerDown={composeEventHandlers(onPointerDown, () => {
-          focusState.current.clickTriggered = true;
-        })}
-        onPointerCancel={(event) => {
-          // do not use `composeEventHandlers` here because we always want to
-          // reset the ref on cancellation, regardless of whether the user has
-          // called preventDefault on the event
-          onPointerCancel?.(event);
-          focusState.current = createInitialFocusState();
-        }}
-        // do not use `composeEventHandlers` here because we always want to
-        // reset the ref after click, regardless of whether the user has
-        // called preventDefault on the event
-        onClick={(event) => {
-          onClick?.(event);
-          if (event.defaultPrevented) {
+      <TranslationGuard getContainer={getSlotTextParent} getText={() => slotTextRef.current}>
+        <Primitive.button
+          aria-controls={ariaControls}
+          aria-hidden={ariaHidden}
+          aria-label={ariaLabel}
+          ref={ref}
+          {...props}
+          onPointerDown={composeEventHandlers(onPointerDown, () => {
+            focusState.current.clickTriggered = true;
+          })}
+          onPointerCancel={(event) => {
+            // do not use `composeEventHandlers` here because we always want to
+            // reset the ref on cancellation, regardless of whether the user has
+            // called preventDefault on the event
+            onPointerCancel?.(event);
             focusState.current = createInitialFocusState();
-            return;
-          }
+          }}
+          // do not use `composeEventHandlers` here because we always want to
+          // reset the ref after click, regardless of whether the user has
+          // called preventDefault on the event
+          onClick={(event) => {
+            onClick?.(event);
+            if (event.defaultPrevented) {
+              focusState.current = createInitialFocusState();
+              return;
+            }
 
-          flushSync(() => {
-            setVisible((s) => !s);
-          });
-          if (focusState.current.clickTriggered) {
-            const input = inputRef.current;
-            if (input) {
-              const { selectionStart, selectionEnd } = focusState.current;
-              input.focus();
-              if (selectionStart !== null || selectionEnd !== null) {
-                // wait a tick so that focus has settled, then restore select position
-                requestAnimationFrame(() => {
-                  // make sure the input still has focus (developer may have
-                  // programmatically moved focus elsewhere)
-                  if (getRootActiveElement(input) === input) {
-                    input.selectionStart = selectionStart;
-                    input.selectionEnd = selectionEnd;
-                  }
-                });
+            flushSync(() => {
+              setVisible((s) => !s);
+            });
+            if (focusState.current.clickTriggered) {
+              const input = inputRef.current;
+              if (input) {
+                const { selectionStart, selectionEnd } = focusState.current;
+                input.focus();
+                if (selectionStart !== null || selectionEnd !== null) {
+                  // wait a tick so that focus has settled, then restore select position
+                  requestAnimationFrame(() => {
+                    // make sure the input still has focus (developer may have
+                    // programmatically moved focus elsewhere)
+                    if (getRootActiveElement(input) === input) {
+                      input.selectionStart = selectionStart;
+                      input.selectionEnd = selectionEnd;
+                    }
+                  });
+                }
               }
             }
-          }
-          focusState.current = createInitialFocusState();
-        }}
-        onPointerUp={(event) => {
-          onPointerUp?.(event);
-          // if click handler hasn't been called at this point, it may have been
-          // intercepted, in which case we still want to reset our internal
-          // state
-          setTimeout(() => {
             focusState.current = createInitialFocusState();
-          }, 50);
-        }}
-        type="button"
-      >
-        {children}
-      </Primitive.button>
+          }}
+          onPointerUp={(event) => {
+            onPointerUp?.(event);
+            // if click handler hasn't been called at this point, it may have been
+            // intercepted, in which case we still want to reset our internal
+            // state
+            setTimeout(() => {
+              focusState.current = createInitialFocusState();
+            }, 50);
+          }}
+          type="button"
+        >
+          {children}
+        </Primitive.button>
+      </TranslationGuard>
     );
   },
 );
@@ -414,10 +429,15 @@ const PasswordToggleFieldSlot: React.FC<PasswordToggleFieldSlotProps> = ({
   __scopePasswordToggleField,
   ...props
 }: ScopedProps<PasswordToggleFieldSlotProps>) => {
-  const { visible } = usePasswordToggleFieldContext(
+  const { visible, slotTextRef } = usePasswordToggleFieldContext(
     PASSWORD_TOGGLE_FIELD_SLOT_NAME,
     __scopePasswordToggleField,
   );
+
+  const text = 'render' in props ? null : visible ? props.visible : props.hidden;
+  useLayoutEffect(() => {
+    slotTextRef.current = text;
+  }, [slotTextRef, text]);
 
   return 'render' in props
     ? //

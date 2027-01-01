@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { TranslationGuard } from '@radix-ui/utils/react/translation-guard';
 import { composeEventHandlers } from '@radix-ui/utils/dom';
 import { createContextScope } from '@radix-ui/react-context';
 import { useControllableState } from '@radix-ui/utils/react/use-controllable-state';
@@ -288,28 +289,30 @@ const CollapsibleContentImpl = /* @__PURE__ */ React.forwardRef<
   }, [isOpen]);
 
   return (
-    <Primitive.div
-      data-state={getState(context.open)}
-      data-disabled={context.disabled ? '' : undefined}
-      id={context.contentId}
-      hidden={!isOpen}
-      {...contentProps}
-      ref={composedRefs}
-      style={{
-        // Clear the inactive declaration before setting the active shorthand or longhand.
-        ...(animation
-          ? { animationName: undefined }
-          : { animation: undefined, animationName: preventMountAnimation ? 'none' : '' }),
-        ...contentDimensions,
-        [`--radix-collapsible-measured-height` as any]:
-          height !== undefined ? `${height}px` : undefined,
-        [`--radix-collapsible-measured-width` as any]:
-          width !== undefined ? `${width}px` : undefined,
-        ...props.style,
-      }}
-    >
-      {isOpen && children}
-    </Primitive.div>
+    <TranslationGuard getContainer={() => ref.current} getText={() => (isOpen ? children : null)}>
+      <Primitive.div
+        data-state={getState(context.open)}
+        data-disabled={context.disabled ? '' : undefined}
+        id={context.contentId}
+        hidden={!isOpen}
+        {...contentProps}
+        ref={composedRefs}
+        style={{
+          // Clear the inactive declaration before setting the active shorthand or longhand.
+          ...(animation
+            ? { animationName: undefined }
+            : { animation: undefined, animationName: preventMountAnimation ? 'none' : '' }),
+          ...contentDimensions,
+          [`--radix-collapsible-measured-height` as any]:
+            height !== undefined ? `${height}px` : undefined,
+          [`--radix-collapsible-measured-width` as any]:
+            width !== undefined ? `${width}px` : undefined,
+          ...props.style,
+        }}
+      >
+        {isOpen && children}
+      </Primitive.div>
+    </TranslationGuard>
   );
 });
 

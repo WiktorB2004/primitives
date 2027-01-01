@@ -561,3 +561,47 @@ describe('PasswordToggleField.Icon', () => {
     expect(onClick).toHaveBeenCalled();
   });
 });
+
+describe('given a translated `PasswordToggleField.Slot`', () => {
+  afterEach(cleanup);
+
+  const replacements: Record<string, (text: Text) => void> = {
+    Chrome: (text) => {
+      const font = document.createElement('font');
+      font.textContent = `[${text.data}]`;
+      text.replaceWith(font);
+    },
+    Safari: (text) => text.replaceWith(document.createTextNode(`[${text.data}]`)),
+  };
+
+  function translate(element: Element, replaceText: (text: Text) => void) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walker.nextNode()) {
+      texts.push(walker.currentNode as Text);
+    }
+    expect(texts).not.toHaveLength(0);
+    texts.forEach(replaceText);
+  }
+
+  it.each(Object.entries(replacements))('updates the label in %s', (_browser, replaceText) => {
+    const renderField = (visible: boolean, hiddenLabel: React.ReactNode) => (
+      <PasswordToggleField.Root visible={visible}>
+        <PasswordToggleField.Input />
+        <PasswordToggleField.Toggle>
+          <PasswordToggleField.Slot visible="Hide" hidden={hiddenLabel} />
+        </PasswordToggleField.Toggle>
+      </PasswordToggleField.Root>
+    );
+    const { rerender } = render(renderField(false, 'Show'));
+    const toggle = screen.getByRole('button');
+    translate(toggle, replaceText);
+
+    rerender(renderField(true, 'Show'));
+    expect(toggle.textContent).toBe('Hide');
+
+    translate(toggle, replaceText);
+    rerender(renderField(false, <i>Show</i>));
+    expect(toggle.textContent).toBe('Show');
+  });
+});

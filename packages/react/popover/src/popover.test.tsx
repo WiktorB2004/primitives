@@ -2302,3 +2302,82 @@ describe('focus guards', () => {
     expect(document.querySelectorAll('[data-radix-focus-guard]')).toHaveLength(0);
   });
 });
+
+describe('given translated text after a `Popover.Trigger`', () => {
+  afterEach(cleanup);
+
+  const replacements: Record<string, (text: Text) => void> = {
+    Chrome: (text) => {
+      const font = document.createElement('font');
+      font.textContent = `[${text.data}]`;
+      text.replaceWith(font);
+    },
+    Safari: (text) => text.replaceWith(document.createTextNode(`[${text.data}]`)),
+  };
+
+  function translate(element: Element, replaceText: (text: Text) => void) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walker.nextNode()) {
+      texts.push(walker.currentNode as Text);
+    }
+    expect(texts).not.toHaveLength(0);
+    texts.forEach(replaceText);
+  }
+
+  it.each(Object.entries(replacements))(
+    'opens and closes without looping focus in %s',
+    (_browser, replaceText) => {
+      const renderPopover = (open: boolean) => (
+        <p data-testid="text">
+          <Popover.Root open={open}>
+            <Popover.Trigger>Details</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content loopFocus={false}>Content</Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>{' '}
+          before you order
+        </p>
+      );
+      const { rerender } = render(renderPopover(false));
+      const text = screen.getByTestId('text');
+      translate(text, replaceText);
+
+      rerender(renderPopover(true));
+      expect(text.textContent).toBe('[Details][ ][before you order]');
+      expect(text.children[1]).toHaveAttribute('data-radix-popover-focus-sentinel', 'trigger');
+
+      rerender(renderPopover(false));
+      expect(text.textContent).toBe('[Details][ ][before you order]');
+    },
+  );
+
+  it.each(Object.entries(replacements))(
+    'opens two popovers in the same text in %s',
+    (_, replaceText) => {
+      const renderPopovers = (open: string) => (
+        <p data-testid="text">
+          {['one', 'two'].map((name) => (
+            <React.Fragment key={name}>
+              <Popover.Root open={open === name}>
+                <Popover.Trigger>{name}</Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Content loopFocus={false}>Content</Popover.Content>
+                </Popover.Portal>
+              </Popover.Root>
+              {`after ${name}`}
+            </React.Fragment>
+          ))}
+        </p>
+      );
+      const { rerender } = render(renderPopovers(''));
+      const text = screen.getByTestId('text');
+      translate(text, replaceText);
+
+      for (const open of ['', 'one', 'two', 'one', '']) {
+        rerender(renderPopovers(open));
+        expect(text.textContent).toBe('[one][after one][two][after two]');
+      }
+    },
+  );
+});

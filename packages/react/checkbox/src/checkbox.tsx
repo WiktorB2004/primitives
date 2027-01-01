@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { TranslationAnchors } from '@radix-ui/utils/react/translation-anchors';
 import { useComposedRefs } from '@radix-ui/react-compose-refs';
 import { createContextScope } from '@radix-ui/react-context';
 import { addFormResetListener, composeEventHandlers, getOwnerWindow } from '@radix-ui/utils/dom';
@@ -292,6 +293,22 @@ interface CheckboxIndicatorProps extends PrimitiveSpanProps {
   forceMount?: true | undefined;
 }
 
+interface AnchoredIndicatorProps extends React.ComponentPropsWithoutRef<typeof Primitive.span> {
+  present: boolean;
+  getContainer: () => Element | null | undefined;
+}
+
+// Has to update in the same commit as the indicator
+const AnchoredIndicator = /* @__PURE__ */ React.forwardRef<HTMLSpanElement, AnchoredIndicatorProps>(
+  function AnchoredIndicator({ present, getContainer, ...props }, forwardedRef) {
+    return (
+      <TranslationAnchors getContainer={getContainer} deep>
+        {present ? <Primitive.span {...props} ref={forwardedRef} /> : null}
+      </TranslationAnchors>
+    );
+  },
+);
+
 const CheckboxIndicator = /* @__PURE__ */ React.forwardRef<
   CheckboxIndicatorElement,
   CheckboxIndicatorProps
@@ -304,13 +321,17 @@ const CheckboxIndicator = /* @__PURE__ */ React.forwardRef<
       <Presence
         present={forceMount || isIndeterminate(context.checked) || context.checked === true}
       >
-        <Primitive.span
-          data-state={getState(context.checked)}
-          data-disabled={context.disabled ? '' : undefined}
-          {...indicatorProps}
-          ref={forwardedRef}
-          style={{ pointerEvents: 'none', ...props.style }}
-        />
+        {({ present }) => (
+          <AnchoredIndicator
+            getContainer={() => context.control}
+            present={present}
+            data-state={getState(context.checked)}
+            data-disabled={context.disabled ? '' : undefined}
+            {...indicatorProps}
+            ref={forwardedRef}
+            style={{ pointerEvents: 'none', ...props.style }}
+          />
+        )}
       </Presence>
     );
   },

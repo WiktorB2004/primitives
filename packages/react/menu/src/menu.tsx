@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { TranslationAnchors } from '@radix-ui/utils/react/translation-anchors';
 import { wrapArray } from '@radix-ui/utils/array';
 import {
   composeEventHandlers,
@@ -1075,14 +1076,16 @@ const MenuCheckboxItem = /* @__PURE__ */ React.forwardRef<
 >(
   // blank line to reduce diff noise
   function MenuCheckboxItem(props: ScopedProps<MenuCheckboxItemProps>, forwardedRef) {
+    const itemRef = React.useRef<HTMLDivElement>(null);
+    const composedRefs = useComposedRefs(forwardedRef, itemRef);
     const { checked = false, onCheckedChange, ...checkboxItemProps } = props;
     return (
-      <ItemIndicatorProvider scope={props.__scopeMenu} checked={checked}>
+      <ItemIndicatorProvider scope={props.__scopeMenu} checked={checked} itemRef={itemRef}>
         <MenuItem
           role="menuitemcheckbox"
           aria-checked={isIndeterminate(checked) ? 'mixed' : checked}
           {...checkboxItemProps}
-          ref={forwardedRef}
+          ref={composedRefs}
           data-state={getCheckedState(checked)}
           onSelect={composeEventHandlers(
             checkboxItemProps.onSelect,
@@ -1137,16 +1140,18 @@ interface MenuRadioItemProps extends MenuItemProps {
 
 const MenuRadioItem = /* @__PURE__ */ React.forwardRef<MenuRadioItemElement, MenuRadioItemProps>(
   function MenuRadioItem(props: ScopedProps<MenuRadioItemProps>, forwardedRef) {
+    const itemRef = React.useRef<HTMLDivElement>(null);
+    const composedRefs = useComposedRefs(forwardedRef, itemRef);
     const { value, ...radioItemProps } = props;
     const context = useRadioGroupContext(RADIO_ITEM_NAME, props.__scopeMenu);
     const checked = value === context.value;
     return (
-      <ItemIndicatorProvider scope={props.__scopeMenu} checked={checked}>
+      <ItemIndicatorProvider scope={props.__scopeMenu} checked={checked} itemRef={itemRef}>
         <MenuItem
           role="menuitemradio"
           aria-checked={checked}
           {...radioItemProps}
-          ref={forwardedRef}
+          ref={composedRefs}
           data-state={getCheckedState(checked)}
           onSelect={composeEventHandlers(
             radioItemProps.onSelect,
@@ -1165,7 +1170,10 @@ const MenuRadioItem = /* @__PURE__ */ React.forwardRef<MenuRadioItemElement, Men
 
 const ITEM_INDICATOR_NAME = 'MenuItemIndicator';
 
-type CheckboxContextValue = { checked: CheckedState };
+type CheckboxContextValue = {
+  checked: CheckedState;
+  itemRef?: React.RefObject<HTMLDivElement | null>;
+};
 
 const [ItemIndicatorProvider, useItemIndicatorContext] = createMenuContext<CheckboxContextValue>(
   ITEM_INDICATOR_NAME,
@@ -1181,6 +1189,22 @@ interface MenuItemIndicatorProps extends PrimitiveSpanProps {
    */
   forceMount?: true | undefined;
 }
+
+interface AnchoredIndicatorProps extends React.ComponentPropsWithoutRef<typeof Primitive.span> {
+  present: boolean;
+  getContainer: () => Element | null | undefined;
+}
+
+// Has to update in the same commit as the indicator
+const AnchoredIndicator = /* @__PURE__ */ React.forwardRef<HTMLSpanElement, AnchoredIndicatorProps>(
+  function AnchoredIndicator({ present, getContainer, ...props }, forwardedRef) {
+    return (
+      <TranslationAnchors getContainer={getContainer} deep>
+        {present ? <Primitive.span {...props} ref={forwardedRef} /> : null}
+      </TranslationAnchors>
+    );
+  },
+);
 
 const MenuItemIndicator = /* @__PURE__ */ React.forwardRef<
   MenuItemIndicatorElement,
@@ -1198,11 +1222,15 @@ const MenuItemIndicator = /* @__PURE__ */ React.forwardRef<
           indicatorContext.checked === true
         }
       >
-        <Primitive.span
-          {...itemIndicatorProps}
-          ref={forwardedRef}
-          data-state={getCheckedState(indicatorContext.checked)}
-        />
+        {({ present }) => (
+          <AnchoredIndicator
+            getContainer={() => indicatorContext.itemRef?.current}
+            present={present}
+            {...itemIndicatorProps}
+            ref={forwardedRef}
+            data-state={getCheckedState(indicatorContext.checked)}
+          />
+        )}
       </Presence>
     );
   },

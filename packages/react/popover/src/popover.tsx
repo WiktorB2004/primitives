@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { TranslationAnchors } from '@radix-ui/utils/react/translation-anchors';
 import { useLayoutEffect } from '@radix-ui/utils/react/use-layout-effect';
 import { concatAriaDescribedby } from '@radix-ui/utils/aria';
 import {
@@ -249,7 +250,7 @@ const PopoverTrigger = /* @__PURE__ */ React.forwardRef<PopoverTriggerElement, P
     );
 
     return (
-      <>
+      <TranslationAnchors getContainer={() => context.triggerRef.current?.parentElement}>
         {context.hasCustomAnchor ? (
           trigger
         ) : (
@@ -285,7 +286,7 @@ const PopoverTrigger = /* @__PURE__ */ React.forwardRef<PopoverTriggerElement, P
             />
           </DismissableLayerBranch>
         )}
-      </>
+      </TranslationAnchors>
     );
   },
 );

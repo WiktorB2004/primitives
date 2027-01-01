@@ -1697,3 +1697,65 @@ describe('touch long press with nested triggers', () => {
     expect(openMenus()).toEqual(['outer menu']);
   });
 });
+
+describe('given translated text next to a `ContextMenu` indicator', () => {
+  afterEach(cleanup);
+
+  const replacements: Record<string, (text: Text) => void> = {
+    Chrome: (text) => {
+      const font = document.createElement('font');
+      font.textContent = `[${text.data}]`;
+      text.replaceWith(font);
+    },
+    Safari: (text) => text.replaceWith(document.createTextNode(`[${text.data}]`)),
+  };
+
+  function translate(element: Element, replaceText: (text: Text) => void) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walker.nextNode()) {
+      texts.push(walker.currentNode as Text);
+    }
+    expect(texts).not.toHaveLength(0);
+    texts.forEach(replaceText);
+  }
+
+  it.each(Object.entries(replacements))(
+    'shows and hides the indicator in %s',
+    (_browser, replaceText) => {
+      const renderMenu = (checked: boolean) => (
+        <ContextMenu.Root>
+          <ContextMenu.Trigger>Area</ContextMenu.Trigger>
+          <ContextMenu.Content>
+            <ContextMenu.CheckboxItem checked={checked}>
+              <ContextMenu.ItemIndicator data-testid="indicator" />
+              Show bookmarks
+            </ContextMenu.CheckboxItem>
+            <ContextMenu.RadioGroup value={checked ? 'one' : ''}>
+              <ContextMenu.RadioItem value="one">
+                <ContextMenu.ItemIndicator data-testid="indicator" />
+                One
+              </ContextMenu.RadioItem>
+            </ContextMenu.RadioGroup>
+          </ContextMenu.Content>
+        </ContextMenu.Root>
+      );
+      const { rerender } = render(renderMenu(false));
+      fireEvent.contextMenu(screen.getByText('Area'));
+      const checkboxItem = screen.getByRole('menuitemcheckbox');
+      const radioItem = screen.getByRole('menuitemradio');
+      translate(checkboxItem, replaceText);
+      translate(radioItem, replaceText);
+
+      rerender(renderMenu(true));
+      expect(screen.getAllByTestId('indicator')).toHaveLength(2);
+      expect(checkboxItem.firstElementChild).toHaveAttribute('data-testid', 'indicator');
+      expect(checkboxItem.textContent).toBe('[Show bookmarks]');
+      expect(radioItem.textContent).toBe('[One]');
+
+      rerender(renderMenu(false));
+      expect(screen.queryByTestId('indicator')).not.toBeInTheDocument();
+      expect(checkboxItem.textContent).toBe('[Show bookmarks]');
+    },
+  );
+});

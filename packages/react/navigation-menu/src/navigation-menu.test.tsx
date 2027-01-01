@@ -4085,3 +4085,48 @@ describe('NavigationMenu.Viewport', () => {
     });
   });
 });
+
+describe('given translated text after a `NavigationMenu.Trigger`', () => {
+  afterEach(cleanup);
+
+  const replacements: Record<string, (text: Text) => void> = {
+    Chrome: (text) => {
+      const font = document.createElement('font');
+      font.textContent = `[${text.data}]`;
+      text.replaceWith(font);
+    },
+    Safari: (text) => text.replaceWith(document.createTextNode(`[${text.data}]`)),
+  };
+
+  function translate(element: Element, replaceText: (text: Text) => void) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walker.nextNode()) {
+      texts.push(walker.currentNode as Text);
+    }
+    expect(texts).not.toHaveLength(0);
+    texts.forEach(replaceText);
+  }
+
+  it.each(Object.entries(replacements))('opens and closes in %s', (_browser, replaceText) => {
+    const renderMenu = (value: string) => (
+      <NavigationMenu.Root value={value}>
+        <NavigationMenu.List>
+          <NavigationMenu.Item value="one" data-testid="item">
+            <NavigationMenu.Trigger>Products</NavigationMenu.Trigger> (new)
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+      </NavigationMenu.Root>
+    );
+    const { rerender } = render(renderMenu(''));
+    const item = screen.getByTestId('item');
+    translate(item, replaceText);
+
+    rerender(renderMenu('one'));
+    expect(item.textContent).toBe('[Products][ (new)]');
+    expect(item.children[1]).toHaveAttribute('aria-hidden');
+
+    rerender(renderMenu(''));
+    expect(item.textContent).toBe('[Products][ (new)]');
+  });
+});

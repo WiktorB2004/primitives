@@ -2141,3 +2141,51 @@ describe('given a RadioGroup in a disabled fieldset', () => {
     expect(screen.getByRole(RADIO_ROLE, { name: 'dog' })).toHaveAttribute('data-disabled');
   });
 });
+
+describe('given translated text next to a `RadioGroup` indicator', () => {
+  afterEach(cleanup);
+
+  const replacements: Record<string, (text: Text) => void> = {
+    Chrome: (text) => {
+      const font = document.createElement('font');
+      font.textContent = `[${text.data}]`;
+      text.replaceWith(font);
+    },
+    Safari: (text) => text.replaceWith(document.createTextNode(`[${text.data}]`)),
+  };
+
+  function translate(element: Element, replaceText: (text: Text) => void) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walker.nextNode()) {
+      texts.push(walker.currentNode as Text);
+    }
+    expect(texts).not.toHaveLength(0);
+    texts.forEach(replaceText);
+  }
+
+  it.each(Object.entries(replacements))(
+    'shows and hides the indicator in %s',
+    (_browser, replaceText) => {
+      const renderControl = (checked: boolean) => (
+        <RadioGroup.Root value={checked ? 'one' : ''}>
+          <RadioGroup.Item value="one">
+            <RadioGroup.Indicator data-testid="indicator" />
+            Agree
+          </RadioGroup.Item>
+        </RadioGroup.Root>
+      );
+      const { rerender } = render(renderControl(false));
+      const control = screen.getByRole('radio');
+      translate(control, replaceText);
+
+      rerender(renderControl(true));
+      expect(control.firstElementChild).toHaveAttribute('data-testid', 'indicator');
+      expect(control.textContent).toBe('[Agree]');
+
+      rerender(renderControl(false));
+      expect(screen.queryByTestId('indicator')).not.toBeInTheDocument();
+      expect(control.textContent).toBe('[Agree]');
+    },
+  );
+});

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { TranslationAnchors } from '@radix-ui/utils/react/translation-anchors';
 import { composeEventHandlers, getOwnerWindow } from '@radix-ui/utils/dom';
 import { useFieldsetDisabled } from '@radix-ui/utils/react/use-fieldset-disabled';
 import { useSyncAfterFormReset } from '@radix-ui/utils/react/use-sync-after-form-reset';
@@ -245,18 +246,38 @@ export interface RadioIndicatorProps extends PrimitiveSpanProps {
   forceMount?: true | undefined;
 }
 
+interface AnchoredIndicatorProps extends React.ComponentPropsWithoutRef<typeof Primitive.span> {
+  present: boolean;
+  getContainer: () => Element | null | undefined;
+}
+
+// Has to update in the same commit as the indicator
+const AnchoredIndicator = /* @__PURE__ */ React.forwardRef<HTMLSpanElement, AnchoredIndicatorProps>(
+  function AnchoredIndicator({ present, getContainer, ...props }, forwardedRef) {
+    return (
+      <TranslationAnchors getContainer={getContainer} deep>
+        {present ? <Primitive.span {...props} ref={forwardedRef} /> : null}
+      </TranslationAnchors>
+    );
+  },
+);
+
 const RadioIndicator = /* @__PURE__ */ React.forwardRef<RadioIndicatorElement, RadioIndicatorProps>(
   function RadioIndicator(props: ScopedProps<RadioIndicatorProps>, forwardedRef) {
     const { __scopeRadio, forceMount, ...indicatorProps } = props;
     const context = useRadioContext(INDICATOR_NAME, __scopeRadio);
     return (
       <Presence present={forceMount || context.checked}>
-        <Primitive.span
-          data-state={getState(context.checked)}
-          data-disabled={context.disabled ? '' : undefined}
-          {...indicatorProps}
-          ref={forwardedRef}
-        />
+        {({ present }) => (
+          <AnchoredIndicator
+            getContainer={() => context.control}
+            present={present}
+            data-state={getState(context.checked)}
+            data-disabled={context.disabled ? '' : undefined}
+            {...indicatorProps}
+            ref={forwardedRef}
+          />
+        )}
       </Presence>
     );
   },

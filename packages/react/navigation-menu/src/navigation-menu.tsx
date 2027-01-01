@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { TranslationAnchors } from '@radix-ui/utils/react/translation-anchors';
 import * as ReactDOM from 'react-dom';
 import { createContextScope } from '@radix-ui/react-context';
 import {
@@ -607,7 +608,7 @@ const NavigationMenuTrigger = /* @__PURE__ */ React.forwardRef<
   const open = itemContext.value === context.value;
 
   return (
-    <>
+    <TranslationAnchors getContainer={() => ref.current?.parentElement}>
       <Collection.ItemSlot scope={__scopeNavigationMenu} value={itemContext.value}>
         <FocusGroupItem asChild>
           <Primitive.button
@@ -688,7 +689,7 @@ const NavigationMenuTrigger = /* @__PURE__ */ React.forwardRef<
           {context.viewport && <span aria-owns={contentId} />}
         </>
       )}
-    </>
+    </TranslationAnchors>
   );
 });
 
